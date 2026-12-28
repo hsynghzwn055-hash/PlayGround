@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Loop — تيك توك مصغر</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --pink:#fe2c55; --cyan:#25f4ee; --ink:#050505; --glass:rgba(0,0,0,.22); }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#080808; font-family:Cairo,system-ui,sans-serif; }
+    button,input { font-family:inherit; }
+
+    .app { height:100dvh; display:grid; grid-template-columns:1fr 56px; direction:ltr; }
+    .feed { position:relative; direction:rtl; overflow:hidden; background:#111; }
+    .slide { position:absolute; inset:0; display:none; }
+    .slide.active { display:block; }
+    .slide img { width:100%; height:100%; object-fit:cover; }
+    .shade { position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.18),transparent 38%,rgba(0,0,0,.18) 67%,rgba(0,0,0,.82)); pointer-events:none; }
+
+    .topbar { position:absolute; z-index:4; top:max(10px,env(safe-area-inset-top)); left:0; right:0; direction:rtl; display:flex; align-items:center; justify-content:center; gap:20px; color:white; text-shadow:0 1px 6px #000; }
+    .topbar span { font-size:14px; font-weight:700; opacity:.75; }
+    .topbar .selected { opacity:1; position:relative; }
+    .topbar .selected:after { content:""; position:absolute; width:24px; height:2px; border-radius:2px; background:white; bottom:-7px; left:50%; transform:translateX(-50%); }
+    .search { position:absolute; left:14px; top:-3px; width:24px; height:24px; opacity:.95; }
+
+    .creator { position:absolute; z-index:3; right:14px; bottom:max(78px,calc(env(safe-area-inset-bottom) + 68px)); width:calc(100% - 84px); color:white; direction:rtl; text-shadow:0 1px 5px rgba(0,0,0,.75); }
+    .creator-name { display:flex; align-items:center; gap:8px; font-size:16px; font-weight:800; }
+    .verified { display:inline-grid; place-items:center; width:14px; height:14px; border-radius:50%; background:#20a9ff; font-size:9px; }
+    .caption { margin:7px 0 9px; max-width:88%; line-height:1.55; font-size:14px; font-weight:600; }
+    .music { display:flex; align-items:center; gap:7px; font-size:13px; font-weight:600; }
+    .music-wheel { width:18px; height:18px; border:2px solid white; border-radius:50%; animation:spin 3s linear infinite; display:grid; place-items:center; }
+    .music-wheel:after { content:""; width:5px; height:5px; background:white; border-radius:50%; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    .actions { position:absolute; z-index:5; left:9px; bottom:max(74px,calc(env(safe-area-inset-bottom) + 64px)); display:flex; flex-direction:column; align-items:center; gap:15px; color:white; direction:ltr; }
+    .avatar-wrap { width:48px; height:48px; position:relative; margin-bottom:-3px; }
+    .avatar-wrap img { width:48px; height:48px; border:2px solid white; border-radius:50%; object-fit:cover; }
+    .follow { position:absolute; width:21px; height:21px; border:0; border-radius:50%; background:var(--pink); color:white; left:50%; bottom:-9px; transform:translateX(-50%); font-size:16px; line-height:17px; font-weight:800; cursor:pointer; }
+    .follow.done { background:white; color:#111; }
+    .action { border:0; background:none; color:white; display:flex; flex-direction:column; align-items:center; gap:2px; cursor:pointer; padding:0; text-shadow:0 1px 4px #000; }
+    .action svg { width:34px; height:34px; fill:white; filter:drop-shadow(0 1px 3px rgba(0,0,0,.4)); }
+    .action span { font-size:11px; font-weight:700; direction:ltr; }
+    .action.liked svg { fill:var(--pink); animation:pop .28s ease; }
+    @keyframes pop { 50% { transform:scale(1.28); } }
+    .disc { width:43px; height:43px; border-radius:50%; background:conic-gradient(#151515,#444,#151515,#555,#151515); border:7px solid #222; display:grid; place-items:center; animation:spin 4s linear infinite; }
+    .disc img { width:24px; height:24px; border-radius:50%; object-fit:cover; }
+
+    .nav { direction:ltr; background:#050505; border-right:1px solid #1d1d1d; display:flex; flex-direction:column; align-items:center; justify-content:space-around; padding:8px 0 max(8px,env(safe-area-inset-bottom)); color:#aaa; }
+    .nav button { border:0; background:none; color:inherit; display:flex; flex-direction:column; align-items:center; gap:3px; font-size:9px; cursor:pointer; }
+    .nav svg { width:23px; height:23px; fill:currentColor; }
+    .nav button.active { color:white; }
+    .create { width:43px; height:29px; border-radius:8px; background:white; color:#111; font-size:24px; line-height:24px; position:relative; }
+    .create:before { content:""; position:absolute; inset:0; border-radius:8px; background:var(--cyan); transform:translateX(-4px); z-index:-1; }
+    .create:after { content:""; position:absolute; inset:0; border-radius:8px; background:var(--pink); transform:translateX(4px); z-index:-2; }
+
+    .sheet { position:absolute; z-index:20; right:0; bottom:0; width:min(390px,92%); height:min(58%,520px); background:#fff; color:#111; border-radius:18px 18px 0 0; direction:rtl; transform:translateY(105%); transition:.25s ease; display:flex; flex-direction:column; }
+    .sheet.open { transform:translateY(0); }
+    .sheet-head { height:48px; display:grid; place-items:center; border-bottom:1px solid #eee; position:relative; font-weight:700; }
+    .sheet-head button { position:absolute; left:12px; border:0; background:none; font-size:22px; cursor:pointer; }
+    .comments { flex:1; overflow:auto; padding:12px 14px; }
+    .comment { display:flex; gap:9px; margin-bottom:16px; }
+    .comment img { width:36px; height:36px; border-radius:50%; object-fit:cover; }
+    .comment-main { flex:1; font-size:13px; }
+    .comment-main b { display:block; color:#777; margin-bottom:2px; }
+    .comment-heart { color:#888; font-size:11px; text-align:center; }
+    .comment-input { display:flex; gap:8px; padding:8px 10px max(8px,env(safe-area-inset-bottom)); border-top:1px solid #eee; }
+    .comment-input input { flex:1; border:0; background:#f2f2f2; border-radius:20px; padding:11px 14px; outline:none; }
+    .comment-input button { border:0; background:none; color:var(--pink); font-weight:800; }
+
+    .toast { position:absolute; z-index:30; left:50%; bottom:120px; transform:translate(-50%,20px); background:rgba(20,20,20,.92); color:white; border-radius:20px; padding:9px 15px; font-size:12px; opacity:0; transition:.25s; pointer-events:none; }
+    .toast.show { opacity:1; transform:translate(-50%,0); }
+
+    @media (min-width:700px) {
+      body { background:#161616; }
+      .app { max-width:520px; margin:auto; grid-template-columns:1fr 54px; border-inline:1px solid #242424; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="feed" id="feed">
+      <div class="topbar"><span>أتابعه</span><span class="selected">من أجلك</span><svg class="search" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg></div>
+
+      <article class="slide active">
+        <img src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=900&q=85" alt="منظر جبلي">
+        <div class="shade"></div>
+        <div class="creator"><div class="creator-name">@sara.travels <i class="verified">✓</i></div><p class="caption">يوم هادئ وسط الطبيعة… بعض الأماكن تعيد ترتيب الروح 🌿</p><div class="music"><i class="music-wheel"></i>الصوت الأصلي — Sara</div></div>
+      </article>
+      <article class="slide">
+        <img src="https://images.unsplash.com/photo-1511818966892-d7d671e672a2?auto=format&fit=crop&w=900&q=85" alt="غرفة حديثة">
+        <div class="shade"></div>
+        <div class="creator"><div class="creator-name">@home.by.mai <i class="verified">✓</i></div><p class="caption">تحويل زاوية بسيطة إلى ركن مفضل في البيت ✨</p><div class="music"><i class="music-wheel"></i>الصوت الأصلي — Mai</div></div>
+      </article>
+      <article class="slide">
+        <img src="https://images.unsplash.com/photo-1494976388531-d1058494cdd8?auto=format&fit=crop&w=900&q=85" alt="سيارة">
+        <div class="shade"></div>
+        <div class="creator"><div class="creator-name">@night.drive <i class="verified">✓</i></div><p class="caption">الطريق فارغ والموسيقى عالية. أفضل جزء من الليل 🌙</p><div class="music"><i class="music-wheel"></i>Midnight Drive — LVN</div></div>
+      </article>
+
+      <aside class="actions">
+        <div class="avatar-wrap"><img id="avatar" src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=120&q=80" alt="profile"><button class="follow" id="follow">+</button></div>
+        <button class="action" id="like"><svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6.04 6.04 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg><span id="likeCount">18.2K</span></button>
+        <button class="action" id="comment"><svg viewBox="0 0 24 24"><path d="M12 3C6.48 3 2 6.58 2 11c0 2.44 1.36 4.62 3.5 6.11L4 21l5-2.56c.96.35 1.98.56 3 .56 5.52 0 10-3.58 10-8S17.52 3 12 3zm-4 9.5c-.83 0-1.5-.67-1.5-1.5S7.17 9.5 8 9.5s1.5.67 1.5 1.5S8.83 12.5 8 12.5zm4 0c-.83 0-1.5-.67-1.5-1.5S11.17 9.5 12 9.5s1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm4 0c-.83 0-1.5-.67-1.5-1.5S15.17 9.5 16 9.5s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg><span id="commentCount">842</span></button>
+        <button class="action" id="share"><svg viewBox="0 0 24 24"><path d="M21 12l-7-7v4C8 10 5 13 3 18c2.5-3 5-4 11-4v4l7-6z"/></svg><span>شارك</span></button>
+        <div class="disc"><img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=80&q=80" alt="cover"></div>
+      </aside>
+
+      <section class="sheet" id="sheet">
+        <header class="sheet-head">842 تعليق<button id="closeComments">×</button></header>
+        <div class="comments" id="comments">
+          <div class="comment"><img src="https://i.pravatar.cc/80?img=5" alt=""><div class="comment-main"><b>@reem99</b><div>المكان يجنن، وين هذا؟ 🌿</div></div><div class="comment-heart">♡<br>132</div></div>
+          <div class="comment"><img src="https://i.pravatar.cc/80?img=12" alt=""><div class="comment-main"><b>@omar_k</b><div>الهدوء اللي كنت أحتاجه</div></div><div class="comment-heart">♡<br>48</div></div>
+          <div class="comment"><img src="https://i.pravatar.cc/80?img=32" alt=""><div class="comment-main"><b>@noura.vlog</b><div>منيوزك اللطيف دائمًا 🤍</div></div><div class="comment-heart">♡<br>76</div></div>
+        </div>
+        <form class="comment-input" id="commentForm"><input id="commentText" maxlength="120" placeholder="أضف تعليقًا…" autocomplete="off"><button>نشر</button></form>
+      </section>
+      <div class="toast" id="toast">تم النسخ</div>
+    </section>
+
+    <nav class="nav">
+      <button class="active"><svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V21h-6v-6H9v6H3z"/></svg><span>الرئيسية</span></button>
+      <button><svg viewBox="0 0 24 24"><path d="M10.5 19a8.5 8.5 0 1 1 5.7-14.8A8.5 8.5 0 0 1 10.5 19zm0-2.5a6 6 0 1 0 0-12 6 6 0 0 0 0 12zm7.2.3 1.8-1.8 4 4-1.8 1.8z"/></svg><span>اكتشف</span></button>
+      <button class="create" aria-label="إنشاء">+</button>
+      <button><svg viewBox="0 0 24 24"><path d="M12 3C6.48 3 2 6.58 2 11c0 4.42 4.48 8 10 8 1.07 0 2.1-.14 3.06-.4L20 21v-4.16A7.5 7.5 0 0 0 22 11c0-4.42-4.48-8-10-8z"/></svg><span>الوارد</span></button>
+      <button><svg viewBox="0 0 24 24"><path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm0 2c-3.34 0-10 1.67-10 5v3h20v-3c0-3.33-6.66-5-10-5z"/></svg><span>أنا</span></button>
+    </nav>
+  </main>
+
+<script>
+  const slides=[...document.querySelectorAll('.slide')];
+  let index=0, startY=0, liked=false;
+  const likeBtn=document.getElementById('like');
+  const sheet=document.getElementById('sheet');
+  const toast=document.getElementById('toast');
+
+  function showToast(text){ toast.textContent=text; toast.classList.add('show'); clearTimeout(showToast.t); showToast.t=setTimeout(()=>toast.classList.remove('show'),1400); }
+  function go(delta){
+    const next=(index+delta+slides.length)%slides.length;
+    slides[index].classList.remove('active'); slides[next].classList.add('active'); index=next;
+  }
+  document.getElementById('feed').addEventListener('touchstart',e=>startY=e.touches[0].clientY,{passive:true});
+  document.getElementById('feed').addEventListener('touchend',e=>{ const d=e.changedTouches[0].clientY-startY; if(Math.abs(d)>45) go(d<0?1:-1); },{passive:true});
+  document.getElementById('feed').addEventListener('wheel',e=>{ if(Math.abs(e.deltaY)>30) go(e.deltaY>0?1:-1); },{passive:true});
+
+  likeBtn.addEventListener('click',()=>{ liked=!liked; likeBtn.classList.toggle('liked',liked); document.getElementById('likeCount').textContent=liked?'18.3K':'18.2K'; });
+  document.getElementById('follow').addEventListener('click',e=>{ e.currentTarget.classList.toggle('done'); e.currentTarget.textContent=e.currentTarget.classList.contains('done')?'✓':'+'; showToast(e.currentTarget.classList.contains('done')?'تمت المتابعة':'تم إلغاء المتابعة'); });
+  document.getElementById('comment').addEventListener('click',()=>sheet.classList.add('open'));
+  document.getElementById('closeComments').addEventListener('click',()=>sheet.classList.remove('open'));
+  document.getElementById('commentForm').addEventListener('submit',e=>{ e.preventEvent?.(); e.preventDefault(); const input=document.getElementById('commentText'); const text=input.value.trim(); if(!text)return; const box=document.createElement('div'); box.className='comment'; box.innerHTML=`<img src="https://i.pravatar.cc/80?img=47" alt=""><div class="comment-main"><b>@you</b><div></div></div><div class="comment-heart">♡<br>0</div>`; box.querySelector('.comment-main div').textContent=text; document.getElementById('comments').prepend(box); input.value=''; document.getElementById('commentCount').textContent='843'; });
+  document.getElementById('share').addEventListener('click',async()=>{ try{ await navigator.clipboard?.writeText(location.href); }catch{} showToast('تم نسخ رابط الفيديو'); });
+  document.querySelectorAll('.nav button:not(.create)').forEach(b=>b.addEventListener('click',()=>{ document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active')); b.classList.add('active'); if(!b.textContent.includes('الرئيسية')) showToast(b.textContent.trim()); }));
+  document.querySelector('.create').addEventListener('click',()=>showToast('جاهز لتسجيل فيديو جديد'));
+</script>
+</body>
+</html>
